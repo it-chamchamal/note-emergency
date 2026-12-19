@@ -89,8 +89,32 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
 .pill.hot{background:var(--red);color:#fff}.pill.warm{background:var(--yel);color:#2a2000}.pill.old{background:#555;color:#fff}
 .empty{color:var(--mut);font-size:14px;justify-content:center}
 </style>
+<style>
+.th{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}.th h2{margin:0}
+.ttb{min-height:40px;padding:4px 14px;border-radius:99px;border:0;background:var(--card);color:var(--red);font-weight:700;font-size:14px;box-shadow:0 2px 10px -6px rgba(0,0,0,.25)}
+.tdl{list-style:none;margin:0;padding:0;background:var(--card);border-radius:18px;overflow:hidden;box-shadow:0 2px 12px -6px rgba(0,0,0,.15)}
+.tdl li{border-top:1px solid var(--line)}.tdl li:first-child{border-top:0}
+.tdl li.empty{padding:14px;color:var(--mut);font-size:14px;text-align:center}
+.tr{display:flex;align-items:center;gap:12px;padding:12px 14px;width:100%;background:none;border:0;text-align:start}
+.tr .tm{flex:none;width:52px;text-align:center;line-height:1.25}.tr .tm b{display:block;font-size:17px}.tr .tm small{color:var(--mut);font-size:12px}
+.tr .br{flex:none;width:5px;align-self:stretch;border-radius:9px;background:linear-gradient(var(--c),var(--c2))}
+.tr .t{flex:1}.tr .t b{display:block;line-height:1.3}.tr .t small{color:var(--mut);font-size:13px}
+.nw,.nx2{flex:none;font-size:12px;font-weight:800;border-radius:99px;padding:2px 10px}
+.nw{background:var(--grn);color:#fff}.nx2{background:var(--yel);color:#2a2000}
+.tdl li.past{opacity:.5}
+.days{display:flex;gap:6px;overflow-x:auto;padding:14px 2px 12px;scrollbar-width:none}
+.days button{flex:none;min-height:44px;padding:4px 14px;border-radius:99px;border:2px solid var(--line);background:var(--card);font-weight:700;font-size:14px}
+.days button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.days em{font-style:normal;font-size:11px;background:rgba(0,0,0,.12);border-radius:99px;padding:0 6px;margin-inline-start:5px}
+input[type=time]{direction:ltr}
+#tsub button[aria-pressed=true]{background:linear-gradient(135deg,var(--c),var(--c2));border-color:transparent}
+</style>
 <main class="wrap">
 <div id="home">
+  <section class="sec" id="todayS">
+    <div class="th"><h2 id="tdh">ئەمڕۆ</h2><button class="ttb" id="openTT">خشتەی هەفتانە</button></div>
+    <ul class="tdl" id="td"></ul>
+  </section>
   <section class="sec">
     <h2>وانەکانم</h2>
     <div class="cards" id="cards"></div>
@@ -173,6 +197,7 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
 .pad{height:40px}
 </style>
 <div id="detail" hidden></div>
+<div id="ttv" hidden></div>
 <div class="pad"></div>
 </main>
 
@@ -239,6 +264,16 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
     </div>
     <div class="acts"><button class="btn" type="submit">پاشەکەوت</button><button class="btn del" type="button" id="dl">سڕینەوە</button><button class="btn alt cx" type="button">داخستن</button></div>
   </form>
+  <form class="sheet" id="tf" hidden>
+    <h3 id="tfh">لێکچەری نوێ</h3>
+    <div class="f"><span class="lb">وانە</span><div class="seg" id="tsub"></div></div>
+    <div class="f"><span class="lb">ڕۆژ</span><div class="seg" id="tday"></div></div>
+    <div class="f"><span class="lb">کات</span><div class="two"><div><label for="tst" style="font-size:12px;color:var(--mut)">دەستپێک</label><input id="tst" type="time"></div><div><label for="ten" style="font-size:12px;color:var(--mut)">کۆتایی</label><input id="ten" type="time"></div></div></div>
+    <div class="f"><span class="lb">نەزەری یان عەمەلی؟</span><div class="seg" id="tty"></div></div>
+    <div class="f" id="ttchw"><span class="lb">مامۆستا</span><div class="seg" id="ttch"></div></div>
+    <div class="f"><label for="trm">هۆڵ / شوێن</label><input id="trm" placeholder="بۆ نموونە: هۆڵی ٣، تاقیگەی فریاگوزاری"></div>
+    <div class="acts"><button class="btn" type="submit">پاشەکەوت</button><button class="btn del" type="button" id="tdel">سڕینەوە</button><button class="btn alt cx" type="button">داخستن</button></div>
+  </form>
   <form class="sheet" id="se" hidden>
     <h3 id="seh">وانەی نوێ</h3>
     <div class="f"><label for="sn">ناوی وانە</label><input id="sn" required placeholder="بۆ نموونە: فریاگوزاری سەرەتایی"></div>
@@ -299,7 +334,50 @@ async function flush(){if(!db||!base)return;
 
 const all=()=>S.subjects.flatMap(s=>s.items.map(it=>({...it,s})));
 
-function renderHome(){
+const DAYS={6:'شەممە',0:'یەکشەممە',1:'دووشەممە',2:'سێشەممە',3:'چوارشەممە',4:'پێنجشەممە',5:'هەینی'};
+const DORD=[6,0,1,2,3,4,5];const MODE2={th:'نەزەری',pr:'عەمەلی'};
+const TT=()=>S.meta.tt||(S.meta.tt=[]);
+const mins=t=>{const[a,b]=(t||'0:0').split(':').map(Number);return a*60+(b||0)};
+const hm=t=>t?t.replace(/^0(?=\d)/,''):'';
+let ttDay=new Date().getDay(),editL=null,ttOn=false;
+const dayL=d=>TT().filter(l=>+l.day===d&&sub(l.sid)).sort((a,b)=>mins(a.start)-mins(b.start));
+function ttRow(l,tag,btn){const s=sub(l.sid);const inner=`<span class="tm"><b>${esc(hm(l.start))}</b>${l.end?'<small>'+esc(hm(l.end))+'</small>':''}</span><span class="br"></span><span class="t"><b>${esc(s.name)}</b><small>${[MODE2[l.type]||'',l.teacher?esc(l.teacher):'',l.room?esc(l.room):''].filter(Boolean).join(' · ')}</small></span>${tag||''}`;
+  return btn?`<button class="tr" data-l="${l.id}" style="${cv(s)}">${inner}</button>`:`<div class="tr" style="${cv(s)}">${inner}</div>`}
+function renderToday(){
+  $('todayS').hidden=!S.subjects.length;
+  const n=new Date(),d=n.getDay(),now=n.getHours()*60+n.getMinutes(),L=dayL(d);let nx=false;
+  $('tdh').textContent='ئەمڕۆ · '+DAYS[d];
+  $('td').innerHTML=L.length?L.map(l=>{const st=mins(l.start),en=l.end?mins(l.end):st+60;let tag='',past=false;
+    if(now>=st&&now<en)tag='<span class="nw">ئێستا</span>';else if(now<st&&!nx){nx=true;tag='<span class="nx2">دواتر</span>'}else if(now>=en)past=true;
+    return `<li class="${past?'past':''}">${ttRow(l,tag,false)}</li>`}).join('')
+    :`<li class="empty">${TT().length?'ئەمڕۆ هیچ لێکچەرێکت نییە.':'خشتەکەت بەتاڵە. «خشتەی هەفتانە» دابگرە و کاتی لێکچەرەکانت زیاد بکە.'}</li>`;
+}
+function renderTT(){
+  const td=new Date().getDay(),L=dayL(ttDay);
+  $('ttv').innerHTML=`<div class="bar0"><button class="back" id="bk3">→ گەڕانەوە</button></div>
+  <div class="hero" style="--c:#d7263d;--c2:#ff6b5a"><h2 style="padding:0">خشتەی هەفتانە</h2><p class="tl" style="margin:6px 0 0">ڕۆژێک هەڵبژێرە و کاتی لێکچەرەکانی ئەو ڕۆژە زیاد بکە.</p></div>
+  <div class="days">${DORD.map(d=>{const c=dayL(d).length;return `<button data-d="${d}" aria-pressed="${d===ttDay}">${DAYS[d]}${d===td?' (ئەمڕۆ)':''}${c?`<em>${c}</em>`:''}</button>`}).join('')}</div>
+  <ul class="tdl">${L.length?L.map(l=>`<li>${ttRow(l,'',true)}</li>`).join(''):`<li class="empty">${DAYS[ttDay]} هیچ لێکچەرێکت نییە.</li>`}</ul>
+  <button class="addbig" id="addL" style="color:var(--red)">${S.subjects.length?'+ لێکچەر زیاد بکە بۆ '+DAYS[ttDay]:'سەرەتا وانەکانت زیاد بکە'}</button>
+  ${L.length?'<p style="color:var(--mut);font-size:13px;text-align:center;margin:6px 0 0">بۆ دەستکاری یان سڕینەوە، دەست لە لێکچەرەکە بدە.</p>':''}`;
+}
+function tchFill(sel){const s=sub(segv($('tsub'))),ty=segv($('tty'));
+  let names=s?(ty==='pr'?s.prs.filter(Boolean):[s.th].filter(Boolean)).map(tn):[];
+  if(sel&&!names.includes(sel))names.push(sel);
+  $('ttchw').hidden=!names.length;
+  $('ttch').innerHTML=names.map((n,i)=>`<button type="button" data-v="${esc(n)}" aria-pressed="${sel?n===sel:i===0}">${esc(n)}</button>`).join('');}
+function openL(id){if(!S.subjects.length){go('');return}
+  editL=id?TT().find(l=>l.id===id):null;
+  const last=dayL(ttDay).at(-1);
+  const l=editL||{day:ttDay,sid:S.subjects[0].id,start:last&&last.end?last.end:'08:30',end:'',type:'th',room:''};
+  $('tsub').innerHTML=S.subjects.map(s=>`<button type="button" data-v="${s.id}" style="${cv(s)}" aria-pressed="${s.id===l.sid}">${esc(s.name)}</button>`).join('');
+  $('tday').innerHTML=DORD.map(d=>`<button type="button" data-v="${d}" aria-pressed="${d===+l.day}">${DAYS[d]}</button>`).join('');
+  segs($('tty'),MODE2,l.type||'th');tchFill(l.teacher||'');
+  $('tst').value=l.start||'';$('ten').value=l.end||'';$('trm').value=l.room||'';
+  $('tdel').hidden=!editL;$('tfh').textContent=editL?'دەستکاریی لێکچەر':'لێکچەری نوێ';
+  $('ov').setAttribute('style',cv(sub(l.sid)));show('tf');
+}
+function renderHome(){renderToday();
   const nm=S.meta.name;
   const tot=all().filter(i=>i.status!=='done').length;
   $('hi').innerHTML=(nm?`سڵاو، <button id="rn" aria-label="گۆڕینی ناو">${esc(nm)}</button>`:'Note Emergency')+(tot?` <span style="--c:var(--red);vertical-align:middle;margin-inline-start:6px">${bell(tot,'ئەرکی ماوە')}</span>`:'');
@@ -349,17 +427,17 @@ function renderDetail(){
   <details class="acc" data-k="notes" ${openK.has('notes')?'open':''}><summary><b>تێبینی گشتی</b><small>${s.notes?'':'بەتاڵە'}</small></summary><div class="in"><textarea class="notes" id="nt" placeholder="هەر شتێک دەتەوێت لەبیرت نەچێت…">${esc(s.notes)}</textarea></div></details></div>`;
 }
 
-function route(){const h=location.hash.slice(1),nc=h&&sub(h)?h:null;if(nc!==cur){openK.clear();openI.clear()}cur=nc;
-  $('home').hidden=!!cur;$('detail').hidden=!cur;$('top').hidden=!!cur;
-  renderHome();if(cur)renderDetail();window.scrollTo(0,0)}
+function route(){const h=location.hash.slice(1),tt=h==='tt',nc=!tt&&h&&sub(h)?h:null;if(nc!==cur){openK.clear();openI.clear()}cur=nc;ttOn=tt;
+  $('home').hidden=!!cur||tt;$('detail').hidden=!cur;$('ttv').hidden=!tt;$('top').hidden=!!cur||tt;
+  renderHome();if(cur)renderDetail();if(tt)renderTT();window.scrollTo(0,0)}
 function go(id){if(location.hash.slice(1)===id)route();else location.hash=id}
-const rerender=()=>{renderHome();if(cur)renderDetail()};
+const rerender=()=>{renderHome();if(cur)renderDetail();if(ttOn)renderTT()};
 
 // sheets
 const segs=(el,obj,v)=>{el.innerHTML=Object.entries(obj).map(([k,t])=>`<button type="button" data-v="${k}" aria-pressed="${Array.isArray(v)?v.includes(k):k===v}">${t}</button>`).join('')};
 const segv=el=>el.querySelector('[aria-pressed=true]')?.dataset.v;
 const segAll=el=>[...el.querySelectorAll('[aria-pressed=true]')].map(b=>b.dataset.v);
-function show(f){['wl','ed','se'].forEach(x=>$(x).hidden=x!==f);$('ov').classList.add('on')}
+function show(f){['wl','ed','se','tf'].forEach(x=>$(x).hidden=x!==f);$('ov').classList.add('on')}
 const close=()=>{if(!S.meta.name&&!$('wl').hidden)return;$('ov').classList.remove('on');edit=null};
 const lecRow=(n,p)=>`<div class="lr"><div><label>لێکچەر</label><input class="ln" inputmode="numeric" value="${esc(n)}" placeholder="ژمارە"></div><div><label>تا لاپەڕە</label><input class="lp" inputmode="numeric" value="${esc(p)}" placeholder="هەمووی"></div><button type="button" class="x" aria-label="لابردن">×</button></div>`;
 function openItem(kind,id){
@@ -384,6 +462,7 @@ document.querySelectorAll('.seg').forEach(el=>el.addEventListener('click',e=>{co
   if(el.dataset.multi==='1')b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');
   else el.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));
   if(el.id==='fk'||el.id==='fgp')modeVis();
+  if(el.id==='tsub'||el.id==='tty'){tchFill('');if(el.id==='tsub')$('ov').setAttribute('style',cv(sub(b.dataset.v)))}
   const T=Object.keys(tlist(sub(cur)||{prs:[]}));
   if(el.id==='fm'){const v=b.dataset.v,k=v==='pr'?T.find(x=>x[0]==='p'):v==='th'?T.find(x=>x==='t'):null;if(k)$('fb').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===k))}
   if(el.id==='fb'){const m=b.dataset.v==='t'?'th':'pr';$('fm').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===m))}}));
@@ -422,7 +501,7 @@ document.querySelectorAll('.cx').forEach(b=>b.addEventListener('click',close));
 $('ov').addEventListener('click',e=>{if(e.target===$('ov'))close()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
 
-$('home').addEventListener('click',e=>{const b=e.target.closest('button,[data-go]');if(!b)return;if(b.id==='addS')openSubj();else if(b.dataset.s)go(b.dataset.s);else if(b.dataset.go)go(b.dataset.go)});
+$('home').addEventListener('click',e=>{const b=e.target.closest('button,[data-go]');if(!b)return;if(b.id==='addS')openSubj();else if(b.id==='openTT')go('tt');else if(b.dataset.s)go(b.dataset.s);else if(b.dataset.go)go(b.dataset.go)});
 $('top').addEventListener('click',e=>{if(e.target.id==='rn'){$('wn').value=S.meta.name||'';show('wl')}});
 $('detail').addEventListener('click',e=>{const s=sub(cur),t=e.target.closest('button');if(!t||!s)return;
   if(t.id==='bk2')go('');else if(t.id==='eS')openSubj(s.id);else if(t.id==='addI')openItem(null);
@@ -430,10 +509,18 @@ $('detail').addEventListener('click',e=>{const s=sub(cur),t=e.target.closest('bu
   else if(t.dataset.t){e.preventDefault();const it=s.items.find(i=>i.id===t.dataset.t);it.status={todo:'doing',doing:'done',done:'todo'}[it.status]||'todo';save([s.id]);rerender()}
   else if(t.dataset.ab){s.abs=Math.max(0,(s.abs||0)+ +t.dataset.ab);save([s.id]);rerender()}});
 $('detail').addEventListener('toggle',e=>{const d=e.target;if(d.dataset.k)(d.open?openK.add(d.dataset.k):openK.delete(d.dataset.k));if(d.dataset.i)(d.open?openI.add(d.dataset.i):openI.delete(d.dataset.i))},true);
+$('tf').addEventListener('submit',e=>{e.preventDefault();
+  const v={sid:segv($('tsub')),day:+segv($('tday')),start:$('tst').value,end:$('ten').value,type:segv($('tty')),teacher:$('ttchw').hidden?'':(segv($('ttch'))||''),room:$('trm').value.trim()};
+  if(!v.sid||!v.start){$('tst').focus();return}
+  if(editL)Object.assign(editL,v);else TT().push({id:uid(),...v});ttDay=v.day;close();save([]);rerender()});
+$('tdel').addEventListener('click',()=>twice($('tdel'),'سڕینەوە',()=>{S.meta.tt=TT().filter(x=>x!==editL);close();save([]);rerender()}));
+$('ttv').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.id==='bk3')go('');else if(b.id==='addL')openL();else if(b.dataset.d){ttDay=+b.dataset.d;renderTT()}else if(b.dataset.l)openL(b.dataset.l)});
 $('detail').addEventListener('input',e=>{const s=sub(cur);if(!s)return;
   if(e.target.id==='nt'){s.notes=e.target.value;save([s.id])}
   else if(e.target.dataset.n){const it=s.items.find(i=>i.id===e.target.dataset.n);if(it){it.note=e.target.value;save([s.id])}}});
 window.addEventListener('hashchange',route);
+setInterval(()=>{if(!$('home').hidden)renderToday()},60000);
 route();
 const askName=()=>{if(!S.meta.name){$('wn').value='';show('wl')}};
 
